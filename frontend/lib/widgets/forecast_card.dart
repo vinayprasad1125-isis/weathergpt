@@ -21,70 +21,67 @@ class ForecastCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return Container(
       margin: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Hourly Forecast', style: Theme.of(context).textTheme.displaySmall),
-            const SizedBox(height: AppSpacing.md),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: data.hourly.map((hour) {
-                  String displayTime = hour.time;
-                  if (displayTime.contains('T')) {
-                    displayTime = displayTime.split('T')[1];
-                  }
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 24.0),
-                    child: Column(
-                      children: [
-                        Text(displayTime, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: AppColors.textSecondary)),
-                        const SizedBox(height: AppSpacing.xs),
-                        Icon(_getIcon(hour.icon), color: AppColors.info, size: 24),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text('${hour.temp}°', style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold)),
-                      ],
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: AppSpacing.sm),
-              child: Divider(color: AppColors.border),
-            ),
-            Text('Daily Forecast', style: Theme.of(context).textTheme.displaySmall),
-            const SizedBox(height: AppSpacing.sm),
-            ...data.daily.take(3).map((day) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(child: Text(day.day, style: Theme.of(context).textTheme.bodyLarge)),
-                  Row(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor.withValues(alpha: 0.9),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Daily Forecast', style: Theme.of(context).textTheme.displaySmall),
+          const SizedBox(height: AppSpacing.sm),
+          ...data.daily.take(7).map((day) => Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(flex: 2, child: Text(day.day, style: Theme.of(context).textTheme.bodyLarge)),
+                Expanded(
+                  child: Center(
+                    child: Icon(_getIcon(day.icon), color: AppColors.primary, size: 24),
+                  ),
+                ),
+                Expanded(
+                  flex: 2,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      Icon(_getIcon(day.icon), color: AppColors.info, size: 24),
-                      const SizedBox(width: AppSpacing.md),
                       SizedBox(
-                        width: 70,
-                        child: Text(
-                          '${day.maxTemp}° / ${day.minTemp}°',
-                          textAlign: TextAlign.right,
-                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
+                        width: 32,
+                        child: Text('${day.minTemp}°', textAlign: TextAlign.right, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary)),
+                      ),
+                      Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 8),
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(2),
+                          gradient: LinearGradient(
+                            colors: [AppColors.info, AppColors.secondary],
+                          ),
                         ),
+                      ),
+                      SizedBox(
+                        width: 32,
+                        child: Text('${day.maxTemp}°', textAlign: TextAlign.left, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold)),
                       ),
                     ],
                   ),
-                ],
-              ),
-            )).toList(),
-          ],
-        ),
+                ),
+              ],
+            ),
+          )),
+        ],
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'theme/app_theme.dart';
+import 'core/theme_controller.dart';
 import 'screens/home_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/alerts_screen.dart';
@@ -11,10 +12,29 @@ import 'screens/map_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/advisories_screen.dart';
 import 'screens/aviation_screen.dart';
+import 'screens/marine_screen.dart';
+import 'screens/news_screen.dart';
+import 'screens/login_screen.dart';
 import 'widgets/headers.dart';
 import 'l10n/l10n.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'services/push_notification_service.dart';
+import 'firebase_options.dart';
 
-void main() {
+final GlobalKey<ScaffoldMessengerState> rootScaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    await PushNotificationService.initialize();
+  } catch (e) {
+    debugPrint("Firebase initialization failed: $e");
+  }
+  
   runApp(const WeatherGPTApp());
 }
 
@@ -25,12 +45,45 @@ class WeatherGPTApp extends StatefulWidget {
   State<WeatherGPTApp> createState() => _WeatherGPTAppState();
 }
 
-class _WeatherGPTAppState extends State<WeatherGPTApp> {
+class _WeatherGPTAppState extends State<WeatherGPTApp> with WidgetsBindingObserver {
   Locale _locale = const Locale('en');
-  ThemeMode _themeMode = ThemeMode.light;
+  late final ThemeController _themeController;
+
+  @override
+  void initState() {
+    super.initState();
+    _themeController = ThemeController();
+    _themeController.addListener(_onThemeChanged);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _themeController.removeListener(_onThemeChanged);
+    _themeController.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _themeController.checkAndScheduleThemeUpdate();
+    }
+  }
+
+  void _onThemeChanged() {
+    setState(() {});
+  }
 
   void setLocale(Locale locale) => setState(() => _locale = locale);
-  void setThemeMode(ThemeMode mode) => setState(() => _themeMode = mode);
+  
+  // Keep setThemeMode for backwards compatibility with Settings screen manual toggle,
+  // but it delegates to ThemeController to handle overrides if needed, 
+  // or we just let it update the UI temporarily.
+  void setThemeMode(ThemeMode mode) {
+    _themeController.setManualThemeMode(mode);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -38,13 +91,14 @@ class _WeatherGPTAppState extends State<WeatherGPTApp> {
       locale: _locale,
       setLocale: setLocale,
       child: ThemeProvider(
-        themeMode: _themeMode,
+        themeMode: _themeController.currentThemeMode,
         setThemeMode: setThemeMode,
         child: MaterialApp(
           title: 'WeatherGPT',
+          scaffoldMessengerKey: rootScaffoldMessengerKey,
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
-          themeMode: _themeMode,
+          themeMode: _themeController.currentThemeMode,
           debugShowCheckedModeBanner: false,
           locale: _locale,
           supportedLocales: const [Locale('en'), Locale('hi'), Locale('ta')],
@@ -54,7 +108,7 @@ class _WeatherGPTAppState extends State<WeatherGPTApp> {
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
-          home: const MainNavigator(),
+          home: const LoginScreen(),
         ),
       ),
     );
@@ -72,14 +126,16 @@ class _MainNavigatorState extends State<MainNavigator> {
   int _currentIndex = 0;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
-  final List<Widget> _screens = [
-    const HomeScreen(),
+  List<Widget> get _screens => [
+    HomeScreen(onNavigateToTab: _navigate),
     const MapScreen(),
     const ForecastScreen(),
     const AlertsScreen(),
     const AviationScreen(),
+    const MarineScreen(),
     const ClimateScreen(),
     const AdvisoriesScreen(),
+    const NewsScreen(),
     const SettingsScreen(),
   ];
 
@@ -100,7 +156,7 @@ class _MainNavigatorState extends State<MainNavigator> {
         children: _screens,
       ),
       drawer: Drawer(
-        backgroundColor: isDark ? const Color(0xFF1E1E2E) : AppColors.surface,
+        backgroundColor: isDark ? AppColors.nightSurface : AppColors.dayBackground,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.only(
             topRight: Radius.circular(24),
@@ -148,10 +204,12 @@ class _MainNavigatorState extends State<MainNavigator> {
                     _DrawerItem(icon: LucideIcons.cloud, label: l10n.get('forecast'), selected: _currentIndex == 2, onTap: () => _navigate(2)),
                     _DrawerItem(icon: LucideIcons.alertTriangle, label: l10n.get('alerts'), selected: _currentIndex == 3, onTap: () => _navigate(3)),
                     const Padding(padding: EdgeInsets.symmetric(horizontal: 8, vertical: 8), child: Divider()),
-                    _DrawerItem(icon: LucideIcons.planeTakeoff, label: 'Aviation Weather', selected: _currentIndex == 4, onTap: () => _navigate(4)),
-                    _DrawerItem(icon: LucideIcons.barChart2, label: l10n.get('climate'), selected: _currentIndex == 5, onTap: () => _navigate(5)),
-                    _DrawerItem(icon: LucideIcons.bookOpen, label: l10n.get('advisories'), selected: _currentIndex == 6, onTap: () => _navigate(6)),
-                    _DrawerItem(icon: LucideIcons.settings, label: l10n.get('settings'), selected: _currentIndex == 7, onTap: () => _navigate(7)),
+                    _DrawerItem(icon: LucideIcons.planeTakeoff, label: l10n.get('aviation'), selected: _currentIndex == 4, onTap: () => _navigate(4)),
+                    _DrawerItem(icon: LucideIcons.waves, label: l10n.get('marine'), selected: _currentIndex == 5, onTap: () => _navigate(5)),
+                    _DrawerItem(icon: LucideIcons.barChart2, label: l10n.get('climate'), selected: _currentIndex == 6, onTap: () => _navigate(6)),
+                    _DrawerItem(icon: LucideIcons.bookOpen, label: l10n.get('advisories'), selected: _currentIndex == 7, onTap: () => _navigate(7)),
+                    _DrawerItem(icon: LucideIcons.newspaper, label: l10n.get('news'), selected: _currentIndex == 8, onTap: () => _navigate(8)),
+                    _DrawerItem(icon: LucideIcons.settings, label: l10n.get('settings'), selected: _currentIndex == 9, onTap: () => _navigate(9)),
                     const Padding(padding: EdgeInsets.symmetric(horizontal: 8, vertical: 8), child: Divider()),
                     _DrawerItem(
                       icon: LucideIcons.globe,

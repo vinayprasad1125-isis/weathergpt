@@ -20,7 +20,7 @@ class ApiAdvisoryService {
 
       final response = await http.post(
         uri,
-        headers: {'Content-Type': 'application/json'},
+        headers: Config.apiHeaders,
         body: requestBody,
       ).timeout(const Duration(seconds: 15));
 
@@ -33,7 +33,7 @@ class ApiAdvisoryService {
             category: domain,
             location: data['location']?['name'] ?? 'Selected Location',
             title: data['summary'] ?? 'Advisory',
-            details: (data['recommendations'] as List<dynamic>?)?.join('\\n') ?? '',
+            details: (data['recommendations'] as List<dynamic>?)?.join('\n\n') ?? 'No specific recommendations at this time.',
             rainProbability: 0,
             tempRange: 'N/A'
           )

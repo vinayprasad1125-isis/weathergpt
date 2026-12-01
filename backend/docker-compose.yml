@@ -23,7 +23,7 @@ services:
 
   ingestion-worker:
     build: .
-    command: ["python", "app/worker.py"]
+    command: ["python", "-m", "app.worker"]
     environment:
       - DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/weathergpt
       - REDIS_URL=redis://redis:6379/0
@@ -59,8 +59,36 @@ services:
       - weathergpt-network
     restart: unless-stopped
 
+  prometheus:
+    image: prom/prometheus:latest
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+    networks:
+      - weathergpt-network
+    restart: unless-stopped
+    depends_on:
+      - web
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning
+      - grafana_data:/var/lib/grafana
+    networks:
+      - weathergpt-network
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+
 volumes:
   postgres_data:
+  grafana_data:
 
 networks:
   weathergpt-network:
