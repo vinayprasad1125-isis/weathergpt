@@ -94,40 +94,55 @@ class DaylightTrack extends StatelessWidget {
           LayoutBuilder(
             builder: (context, constraints) {
               final trackWidth = constraints.maxWidth;
+              final double t = progress / 100.0;
+              final double arcHeight = 60.0;
+              final double y = arcHeight * (1 - 4 * t * (1 - t));
+              final double x = t * trackWidth;
+
               return SizedBox(
-                height: 24,
+                height: arcHeight + 30, // account for sun icon bounds
                 width: trackWidth,
                 child: Stack(
-                  alignment: Alignment.centerLeft,
+                  clipBehavior: Clip.none,
                   children: [
-                    Container(
-                      height: 4,
-                      width: trackWidth,
-                      decoration: BoxDecoration(
-                        color: AppColors.border.withValues(alpha: 0.3),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                    Container(
-                      height: 4,
-                      width: trackWidth * (progress / 100),
-                      decoration: BoxDecoration(
-                        color: AppColors.secondary,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
+                    // Base faint arc
                     Positioned(
-                      left: (trackWidth * (progress / 100)) - 12,
+                      top: 15,
+                      left: 0,
+                      child: CustomPaint(
+                        size: Size(trackWidth, arcHeight),
+                        painter: _ArcPainter(color: AppColors.border.withOpacity(0.3)),
+                      ),
+                    ),
+                    // Elapsed colored arc
+                    Positioned(
+                      top: 15,
+                      left: 0,
+                      child: ClipRect(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          widthFactor: t,
+                          child: CustomPaint(
+                            size: Size(trackWidth, arcHeight),
+                            painter: _ArcPainter(color: AppColors.secondary, strokeWidth: 3),
+                          ),
+                        ),
+                      ),
+                    ),
+                    // Sun icon
+                    Positioned(
+                      left: x - 14,
+                      top: 15 + y - 14,
                       child: Container(
-                        width: 24,
-                        height: 24,
+                        width: 28,
+                        height: 28,
                         decoration: BoxDecoration(
                           color: AppColors.secondary,
                           shape: BoxShape.circle,
                           border: Border.all(color: Theme.of(context).cardColor, width: 3),
                           boxShadow: [
                             BoxShadow(
-                              color: AppColors.secondary.withValues(alpha: 0.4),
+                              color: AppColors.secondary.withOpacity(0.4),
                               blurRadius: 8,
                               spreadRadius: 2,
                             ),
@@ -144,4 +159,32 @@ class DaylightTrack extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ArcPainter extends CustomPainter {
+  final Color color;
+  final double strokeWidth;
+
+  _ArcPainter({required this.color, this.strokeWidth = 2.0});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = strokeWidth
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+
+    final path = Path();
+    path.moveTo(0, size.height);
+    // Control point at (W/2, -H), End point at (W, H)
+    // This gives a perfect parabola touching y=0 at x=W/2
+    path.quadraticBezierTo(size.width / 2, -size.height, size.width, size.height);
+    
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _ArcPainter oldDelegate) => 
+      oldDelegate.color != color || oldDelegate.strokeWidth != strokeWidth;
 }
